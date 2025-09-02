@@ -1,4 +1,4 @@
-#v2
+# v2 of Dashboard by Gemini Template
 
 ```html
 <!DOCTYPE html>
@@ -398,9 +398,9 @@
 
 ```
 
+# v1 Komodel Dashboard
 ## this below are previous version with mock data
 
-#v1
 ```html
 <!DOCTYPE html>
 <html lang="en">
