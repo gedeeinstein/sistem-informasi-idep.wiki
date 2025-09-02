@@ -1,3 +1,406 @@
+#v2
+
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard Komponen Model</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js for data visualization -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Leaflet.js for maps -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['Inter', 'sans-serif'],
+            },
+          }
+        }
+      }
+    </script>
+    <style>
+        body { background-color: #f1f5f9; font-family: 'Inter', 'sans-serif'; }
+        .leaflet-container { height: 400px; width: 100%; border-radius: 0.5rem; }
+        #detailModal, #loading-overlay { display: none; } /* Hidden by default */
+        .loader {
+            border: 5px solid #f3f3f3;
+            border-top: 5px solid #4f46e5;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <!-- Loading Overlay -->
+    <div id="loading-overlay" class="fixed inset-0 bg-black bg-opacity-50 z-50 flex justify-center items-center">
+        <div class="loader"></div>
+    </div>
+
+    <div class="max-w-7xl mx-auto">
+        <!-- Header -->
+        <header class="mb-8">
+            <h1 class="text-3xl font-bold text-slate-800">Dashboard Komponen Model</h1>
+            <p class="text-slate-500 mt-1">Analisis dan Monitoring Implementasi Program di Lapangan</p>
+        </header>
+
+        <!-- Filter Panel -->
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8 p-4 bg-white rounded-lg shadow">
+            <h3 class="col-span-1 md:col-span-4 text-lg font-semibold text-slate-700">Filter Data</h3>
+            <div>
+                <label for="program_id" class="block text-sm font-medium text-slate-600">Program</label>
+                <select id="program_id" class="mt-1 block w-full rounded-md border-slate-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50">
+                    <option value="all">Semua Program</option>
+                </select>
+            </div>
+            <div>
+                <label for="komponenmodel_id" class="block text-sm font-medium text-slate-600">Tipe Komponen</label>
+                <select id="komponenmodel_id" class="mt-1 block w-full rounded-md border-slate-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50">
+                    <option value="all">Semua Tipe</option>
+                </select>
+            </div>
+            <div>
+                <label for="tahun" class="block text-sm font-medium text-slate-600">Tahun</label>
+                <select id="tahun" class="mt-1 block w-full rounded-md border-slate-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50">
+                    <option value="all">Semua Tahun</option>
+                </select>
+            </div>
+            <div class="self-end">
+                <button id="applyFilters" class="w-full bg-indigo-600 text-white font-bold py-2 px-4 rounded-md hover:bg-indigo-700 transition duration-300">
+                    Terapkan Filter
+                </button>
+            </div>
+        </div>
+
+        <!-- Main Content -->
+        <main>
+            <!-- Statistics Cards -->
+            <section id="stats-cards" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+                <!-- Cards will be injected by JS -->
+            </section>
+            
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                <div class="lg:col-span-1 flex flex-col gap-8">
+                    <div class="bg-white p-6 rounded-lg shadow">
+                        <h3 class="text-lg font-semibold text-slate-800 mb-4">Distribusi Tipe Komponen</h3>
+                        <canvas id="komponenPieChart"></canvas>
+                    </div>
+                    <div class="bg-white p-6 rounded-lg shadow">
+                        <h3 class="text-lg font-semibold text-slate-800 mb-4">Peta Sebaran Lokasi</h3>
+                        <div id="map"></div>
+                    </div>
+                </div>
+
+                <div class="lg:col-span-2 bg-white p-6 rounded-lg shadow">
+                    <h3 class="text-lg font-semibold text-slate-800 mb-4">Rincian Komponen Program</h3>
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full divide-y divide-slate-200">
+                            <thead class="bg-slate-50">
+                                <tr>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">Program</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">Tipe Komponen</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">Total Unit</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">Jml. Lokasi</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="komponen-table-body" class="bg-white divide-y divide-slate-200"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Detail Modal (structure is the same) -->
+    <div id="detailModal" class="fixed inset-0 bg-black bg-opacity-50 z-50 flex justify-center items-center p-4">
+        <div class="bg-white rounded-lg shadow-xl w-full max-w-4xl max-h-[90vh] overflow-y-auto">
+             <div class="sticky top-0 bg-white border-b border-slate-200 p-6 flex justify-between items-center">
+                <div>
+                    <h2 id="modal-title" class="text-2xl font-bold text-slate-800">Detail Komponen</h2>
+                    <p id="modal-subtitle" class="text-slate-500 mt-1"></p>
+                </div>
+                <button id="closeModal" class="text-slate-500 hover:text-slate-800">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                </button>
+            </div>
+            <div class="p-6">
+                <div class="bg-slate-50 p-4 rounded-lg mb-6">
+                    <p id="modal-key-info" class="text-slate-700"></p>
+                </div>
+                <div class="mb-6">
+                    <h3 class="text-xl font-semibold text-slate-800 mb-3">Target Reinstra yang Didukung</h3>
+                    <ul id="modal-targets" class="list-disc list-inside text-slate-600 space-y-1"></ul>
+                </div>
+                <div>
+                    <h3 class="text-xl font-semibold text-slate-800 mb-3">Rincian Lokasi Implementasi</h3>
+                    <div class="overflow-x-auto border border-slate-200 rounded-lg">
+                        <table class="min-w-full divide-y divide-slate-200">
+                            <thead class="bg-slate-50">
+                                <tr>
+                                    <th class="px-4 py-2 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">Provinsi</th>
+                                    <th class="px-4 py-2 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">Kabupaten</th>
+                                    <th class="px-4 py-2 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">Kecamatan</th>
+                                    <th class="px-4 py-2 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">Desa</th>
+                                    <th class="px-4 py-2 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">Jumlah</th>
+                                </tr>
+                            </thead>
+                            <tbody id="modal-locations-body" class="bg-white divide-y divide-slate-200"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+    <script>
+    // --- GLOBAL VARIABLES ---
+    let komponenPieChart, map;
+    let allData = []; // This will be populated by the API call
+    // --- FIXED: Added a base URL for the API endpoints ---
+    // IMPORTANT: Change this to your actual Laravel development server URL
+    const API_BASE_URL = 'http://127.0.0.1:8000'; 
+
+    // --- UI HELPER FUNCTIONS ---
+    const showLoading = () => document.getElementById('loading-overlay').style.display = 'flex';
+    const hideLoading = () => document.getElementById('loading-overlay').style.display = 'none';
+    
+    // --- UTILITY FUNCTIONS ---
+    const groupDataByKomponen = (data) => {
+        const grouped = data.reduce((acc, current) => {
+            const kompoId = current.komponen_id;
+            if (!acc[kompoId]) {
+                acc[kompoId] = {
+                    komponen_id: current.komponen_id,
+                    komponen_tipe: current.komponen_tipe,
+                    total_unit: current.total_unit,
+                    satuan_unit: current.satuan_unit,
+                    program_id: current.program_id,
+                    nama_program: current.nama_program,
+                    status_program: current.status_program,
+                    tahun_program: current.tahun_program,
+                    locations: [],
+                    targets: new Set()
+                };
+            }
+            acc[kompoId].locations.push({
+                provinsi: current.provinsi,
+                kabupaten: current.kabupaten,
+                kecamatan: current.kecamatan,
+                desa: current.desa,
+                jumlah_per_lokasi: current.jumlah_per_lokasi,
+                satuan_per_lokasi: current.satuan_per_lokasi,
+                lat: current.lat,
+                long: current.long,
+            });
+            if (current.target_reinstra) {
+                 current.target_reinstra.split(';').map(t => t.trim()).filter(Boolean).forEach(t => acc[kompoId].targets.add(t));
+            }
+            return acc;
+        }, {});
+
+        return Object.values(grouped).map(item => ({ ...item, targets: Array.from(item.targets) }));
+    };
+
+    // --- RENDERING FUNCTIONS (similar to before) ---
+    const renderStatsCards = (data) => {
+        const groupedData = groupDataByKomponen(data);
+        const totalKomponen = groupedData.length;
+        const totalLokasi = data.length;
+        const totalUnit = groupedData.reduce((sum, item) => sum + (item.total_unit || 0), 0);
+        const activePrograms = new Set(groupedData.filter(d => d.status_program === 'Active').map(d => d.program_id)).size;
+
+        document.getElementById('stats-cards').innerHTML = `
+            <div class="bg-white p-6 rounded-lg shadow"> <p class="text-sm text-slate-500">Total Komponen</p> <p class="text-3xl font-bold text-slate-800">${totalKomponen}</p> </div>
+            <div class="bg-white p-6 rounded-lg shadow"> <p class="text-sm text-slate-500">Total Lokasi Tersebar</p> <p class="text-3xl font-bold text-slate-800">${totalLokasi}</p> </div>
+            <div class="bg-white p-6 rounded-lg shadow"> <p class="text-sm text-slate-500">Total Unit Implementasi</p> <p class="text-3xl font-bold text-slate-800">${totalUnit.toLocaleString('id-ID')}</p> </div>
+            <div class="bg-white p-6 rounded-lg shadow"> <p class="text-sm text-slate-500">Program Aktif</p> <p class="text-3xl font-bold text-slate-800">${activePrograms}</p> </div>
+        `;
+    };
+
+    const renderPieChart = (data) => {
+        const ctx = document.getElementById('komponenPieChart').getContext('2d');
+        const groupedData = groupDataByKomponen(data);
+        const distribution = groupedData.reduce((acc, item) => {
+            acc[item.komponen_tipe] = (acc[item.komponen_tipe] || 0) + 1;
+            return acc;
+        }, {});
+
+        if (komponenPieChart) komponenPieChart.destroy();
+        komponenPieChart = new Chart(ctx, {
+            type: 'pie',
+            data: {
+                labels: Object.keys(distribution),
+                datasets: [{ data: Object.values(distribution), backgroundColor: ['#4f46e5', '#7c3aed', '#db2777', '#f97316', '#16a34a', '#0ea5e9'] }]
+            },
+            options: { responsive: true, maintainAspectRatio: false }
+        });
+    };
+
+    const renderMap = (data) => {
+        if (!map) {
+            map = L.map('map').setView([-8.409518, 115.188919], 9);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(map);
+        }
+        map.eachLayer(layer => { if (layer instanceof L.Marker) map.removeLayer(layer); });
+
+        const validLocations = data.filter(item => item.lat && item.long);
+
+        if(validLocations.length > 0) {
+            const markers = validLocations.map(item => L.marker([item.lat, item.long]).bindPopup(`<b>${item.desa}</b><br>${item.komponen_tipe}`));
+            const group = new L.featureGroup(markers).addTo(map);
+            map.fitBounds(group.getBounds().pad(0.5));
+        } else {
+            map.setView([-8.409518, 115.188919], 9);
+        }
+    };
+    
+    const renderTable = (data) => {
+        const tableBody = document.getElementById('komponen-table-body');
+        tableBody.innerHTML = '';
+        const groupedData = groupDataByKomponen(data);
+        
+        if (groupedData.length === 0) {
+            tableBody.innerHTML = `<tr><td colspan="5" class="text-center py-8 text-slate-500">Tidak ada data yang cocok dengan filter.</td></tr>`;
+            return;
+        }
+
+        groupedData.forEach(item => {
+            const row = document.createElement('tr');
+            row.className = 'hover:bg-slate-50 cursor-pointer';
+            row.dataset.komponenId = item.komponen_id;
+            row.innerHTML = `
+                <td class="px-6 py-4 whitespace-nowrap text-sm text-slate-700">${item.nama_program}</td>
+                <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-slate-900">${item.komponen_tipe}</td>
+                <td class="px-6 py-4 whitespace-nowrap text-sm text-slate-700">${(item.total_unit || 0).toLocaleString('id-ID')} ${item.satuan_unit || ''}</td>
+                <td class="px-6 py-4 whitespace-nowrap text-sm text-slate-700">${item.locations.length}</td>
+                <td class="px-6 py-4 whitespace-nowrap text-sm"><span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${item.status_program === 'Active' ? 'bg-green-100 text-green-800' : 'bg-yellow-100 text-yellow-800'}">${item.status_program}</span></td>
+            `;
+            row.addEventListener('click', () => showDetailModal(item.komponen_id));
+            tableBody.appendChild(row);
+        });
+    };
+    
+    // --- MODAL FUNCTIONS ---
+    const showDetailModal = (komponenId) => {
+        const groupedData = groupDataByKomponen(allData);
+        const data = groupedData.find(item => item.komponen_id == komponenId);
+        if (!data) return;
+
+        document.getElementById('modal-title').textContent = data.komponen_tipe;
+        document.getElementById('modal-subtitle').textContent = `Bagian dari ${data.nama_program} (Tahun ${data.tahun_program})`;
+        document.getElementById('modal-key-info').textContent = `Total ${(data.total_unit || 0).toLocaleString('id-ID')} ${data.satuan_unit || ''} diimplementasikan di ${data.locations.length} lokasi.`;
+        
+        const targetsList = document.getElementById('modal-targets');
+        targetsList.innerHTML = data.targets.map(t => `<li>${t}</li>`).join('') || '<li>Tidak ada target yang terhubung.</li>';
+        
+        const locationsBody = document.getElementById('modal-locations-body');
+        locationsBody.innerHTML = data.locations.map(loc => `
+            <tr>
+                <td class="px-4 py-3 text-sm text-slate-700">${loc.provinsi || '-'}</td>
+                <td class="px-4 py-3 text-sm text-slate-700">${loc.kabupaten || '-'}</td>
+                <td class="px-4 py-3 text-sm text-slate-700">${loc.kecamatan || '-'}</td>
+                <td class="px-4 py-3 text-sm font-medium text-slate-900">${loc.desa || '-'}</td>
+                <td class="px-4 py-3 text-sm text-slate-700">${(loc.jumlah_per_lokasi || 0).toLocaleString('id-ID')} ${loc.satuan_per_lokasi || ''}</td>
+            </tr>
+        `).join('');
+
+        document.getElementById('detailModal').style.display = 'flex';
+    };
+
+    const hideDetailModal = () => document.getElementById('detailModal').style.display = 'none';
+
+    // --- DATA FETCHING & FILTERING ---
+    const fetchDashboardData = async () => {
+        showLoading();
+        const programId = document.getElementById('program_id').value;
+        const komponenModelId = document.getElementById('komponenmodel_id').value;
+        const tahun = document.getElementById('tahun').value;
+        
+        const params = new URLSearchParams();
+        if (programId !== 'all') params.append('program_id', programId);
+        if (komponenModelId !== 'all') params.append('komponenmodel_id', komponenModelId);
+        if (tahun !== 'all') params.append('tahun', tahun);
+
+        try {
+            // --- FIXED: Used API_BASE_URL to create a full URL ---
+            const response = await fetch(`${API_BASE_URL}/api/dashboard-data?${params.toString()}`);
+            if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+            const data = await response.json();
+            
+            allData = data.dashboard_data; 
+            renderDashboard(allData);
+            
+        } catch (error) {
+            console.error("Could not fetch dashboard data:", error);
+            document.getElementById('komponen-table-body').innerHTML = `<tr><td colspan="5" class="text-center py-8 text-red-500">Gagal memuat data. Periksa koneksi atau hubungi administrator.</td></tr>`;
+        } finally {
+            hideLoading();
+        }
+    };
+    
+    const initializeFiltersAndLoadData = async () => {
+        showLoading();
+        try {
+            // --- FIXED: Used API_BASE_URL to create a full URL ---
+            const response = await fetch(`${API_BASE_URL}/api/dashboard-init`);
+            if (!response.ok) throw new Error('Failed to initialize');
+            const initData = await response.json();
+
+            const programSelect = document.getElementById('program_id');
+            initData.filters.programs.forEach(p => programSelect.innerHTML += `<option value="${p.id}">${p.nama}</option>`);
+
+            const komponenSelect = document.getElementById('komponenmodel_id');
+            initData.filters.komponen_models.forEach(k => komponenSelect.innerHTML += `<option value="${k.id}">${k.nama}</option>`);
+            
+            const tahunSelect = document.getElementById('tahun');
+            initData.filters.years.forEach(y => tahunSelect.innerHTML += `<option value="${y}">${y}</option>`);
+
+            allData = initData.dashboard_data;
+            renderDashboard(allData);
+
+        } catch(error) {
+            console.error("Could not initialize dashboard:", error);
+            document.getElementById('komponen-table-body').innerHTML = `<tr><td colspan="5" class="text-center py-8 text-red-500">Gagal menginisialisasi dashboard. Pastikan server backend berjalan.</td></tr>`;
+        } finally {
+            hideLoading();
+        }
+    };
+
+    // --- MAIN EXECUTION ---
+    document.addEventListener('DOMContentLoaded', () => {
+        initializeFiltersAndLoadData();
+
+        document.getElementById('applyFilters').addEventListener('click', fetchDashboardData);
+        document.getElementById('closeModal').addEventListener('click', hideDetailModal);
+        
+        window.addEventListener('keydown', e => e.key === 'Escape' && hideDetailModal());
+        document.getElementById('detailModal').addEventListener('click', e => e.target.id === 'detailModal' && hideDetailModal());
+    });
+    </script>
+</body>
+</html>
+
+
+```
+
+## this below are previous version with mock data
+
+#v1
 ```html
 <!DOCTYPE html>
 <html lang="en">
@@ -466,3 +869,5 @@
 </html>
 
 ```
+
+
